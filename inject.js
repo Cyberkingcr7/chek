@@ -656,14 +656,15 @@
     }
   };
 
-  // Standalone answers: word-for-word typing cadence enabled.
-  const ANSWER_STAGE_DELAY_MS = 300;
-  const ANSWER_TYPING_WORD_DELAY_MS = 220;
-  const ANSWER_TYPING_COMMA_DELAY_MS = 380;
-  const ANSWER_TYPING_PUNCTUATION_DELAY_MS = 600;
+  // Standalone answers: word-for-word typing cadence targeting ~10 seconds total.
+  const ANSWER_STAGE_DELAY_MS = 100;
+  const ANSWER_TOTAL_TYPING_DURATION_MS = 10000;
+  const ANSWER_TYPING_WORD_DELAY_MS = 80;
+  const ANSWER_TYPING_COMMA_DELAY_MS = 140;
+  const ANSWER_TYPING_PUNCTUATION_DELAY_MS = 220;
   const answerStageDelay = (ms) => ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 
-  const answerTypingDelay = (snapshot, settings = {}) => {
+  const getSnapshotWaitWeight = (snapshot, settings = {}) => {
     const template = document.createElement('template');
     template.innerHTML = String(snapshot || '');
     const visibleText = (template.content.textContent || '').trimEnd();
@@ -671,9 +672,21 @@
     const wordDelay = typeof settings.wordDelayMs === 'number' ? settings.wordDelayMs : ANSWER_TYPING_WORD_DELAY_MS;
     const commaDelay = typeof settings.commaDelayMs === 'number' ? settings.commaDelayMs : ANSWER_TYPING_COMMA_DELAY_MS;
     const punctDelay = typeof settings.punctuationDelayMs === 'number' ? settings.punctuationDelayMs : ANSWER_TYPING_PUNCTUATION_DELAY_MS;
-    if (/[.!?]/.test(lastChar)) return answerStageDelay(punctDelay);
-    if (/[,;:]/.test(lastChar)) return answerStageDelay(commaDelay);
-    return answerStageDelay(wordDelay);
+    if (/[.!?]/.test(lastChar)) return punctDelay;
+    if (/[,;:]/.test(lastChar)) return commaDelay;
+    return wordDelay;
+  };
+
+  const buildSnapshotTypingDelays = (snapshots, settings = {}) => {
+    if (!snapshots.length) return [];
+    const rawWeights = snapshots.map((snap) => Math.max(1, getSnapshotWaitWeight(snap, settings)));
+    const totalRaw = rawWeights.reduce((sum, w) => sum + w, 0);
+    const targetDurationMs = typeof settings.totalTypingDurationMs === 'number' && settings.totalTypingDurationMs > 0
+      ? settings.totalTypingDurationMs
+      : ANSWER_TOTAL_TYPING_DURATION_MS;
+    if (!totalRaw || targetDurationMs <= 0) return rawWeights;
+    const scale = targetDurationMs / totalRaw;
+    return rawWeights.map((w) => Math.max(1, Math.round(w * scale)));
   };
 
   const showAnswerPopup = (answer) => {
@@ -706,15 +719,17 @@
         const rawMode = String(settings.mode || 'full').toLowerCase();
         const mode = ['full', 'staged', 'popup'].includes(rawMode) ? rawMode : 'full';
         const chunkSentences = Math.max(1, Math.min(parseInt(settings.chunkSentences, 10) || 2, 20));
+        const totalTypingDurationMs = typeof settings.totalTypingDurationMs === 'number' ? settings.totalTypingDurationMs : ANSWER_TOTAL_TYPING_DURATION_MS;
         const wordDelayMs = typeof settings.wordDelayMs === 'number' ? settings.wordDelayMs : ANSWER_TYPING_WORD_DELAY_MS;
         const commaDelayMs = typeof settings.commaDelayMs === 'number' ? settings.commaDelayMs : ANSWER_TYPING_COMMA_DELAY_MS;
         const punctuationDelayMs = typeof settings.punctuationDelayMs === 'number' ? settings.punctuationDelayMs : ANSWER_TYPING_PUNCTUATION_DELAY_MS;
-        return { mode, chunkSentences, wordDelayMs, commaDelayMs, punctuationDelayMs };
+        return { mode, chunkSentences, totalTypingDurationMs, wordDelayMs, commaDelayMs, punctuationDelayMs };
       }
     } catch {}
     return {
       mode: 'full',
       chunkSentences: 2,
+      totalTypingDurationMs: ANSWER_TOTAL_TYPING_DURATION_MS,
       wordDelayMs: ANSWER_TYPING_WORD_DELAY_MS,
       commaDelayMs: ANSWER_TYPING_COMMA_DELAY_MS,
       punctuationDelayMs: ANSWER_TYPING_PUNCTUATION_DELAY_MS,
@@ -825,12 +840,13 @@
     }
     pushSnapshot(que, baseline);                  // baseline (usually empty) before the answer
     const answerSnapshots = buildAnswerSnapshots(answer);
+    const snapshotDelays = buildSnapshotTypingDelays(answerSnapshots, settings);
     for (let i = 0; i < answerSnapshots.length; i += 1) {
       const snapshot = answerSnapshots[i];
       if (runToken?.cancelled) return;
       pushSnapshot(que, snapshot);
       applyProgrammatic(que, snapshot, { lightweight: true });
-      await answerTypingDelay(snapshot, settings);
+      await answerStageDelay(snapshotDelays[i]);
     }
     if (runToken?.cancelled) return;
     applyProgrammatic(que, answer, { lightweight: true }); // keep the final frame in-place

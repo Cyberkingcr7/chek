@@ -50,9 +50,10 @@ const state = {
   answerDelivery: {
     mode: 'full',
     chunkSentences: 2,
-    wordDelayMs: parseInt(process.env.CLIPKEY_TYPING_WORD_DELAY_MS || '220', 10),
-    commaDelayMs: parseInt(process.env.CLIPKEY_TYPING_COMMA_DELAY_MS || '380', 10),
-    punctuationDelayMs: parseInt(process.env.CLIPKEY_TYPING_PUNCTUATION_DELAY_MS || '600', 10),
+    totalTypingDurationMs: parseInt(process.env.CLIPKEY_TYPING_TOTAL_DURATION_MS || '10000', 10),
+    wordDelayMs: parseInt(process.env.CLIPKEY_TYPING_WORD_DELAY_MS || '80', 10),
+    commaDelayMs: parseInt(process.env.CLIPKEY_TYPING_COMMA_DELAY_MS || '140', 10),
+    punctuationDelayMs: parseInt(process.env.CLIPKEY_TYPING_PUNCTUATION_DELAY_MS || '220', 10),
   }
 };
 
@@ -233,10 +234,11 @@ function normalizeAnswerDeliverySettings(data = {}) {
   const raw = data.answerDelivery || data;
   const mode = String(raw.mode || raw.answerDeliveryMode || 'full').toLowerCase() === 'staged' ? 'staged' : 'full';
   const chunkSentences = Math.max(1, Math.min(parseInt(raw.chunkSentences || raw.answerChunkSentences, 10) || 2, 20));
-  const wordDelayMs = parseInt(process.env.CLIPKEY_TYPING_WORD_DELAY_MS || raw.wordDelayMs || '220', 10);
-  const commaDelayMs = parseInt(process.env.CLIPKEY_TYPING_COMMA_DELAY_MS || raw.commaDelayMs || '380', 10);
-  const punctuationDelayMs = parseInt(process.env.CLIPKEY_TYPING_PUNCTUATION_DELAY_MS || raw.punctuationDelayMs || '600', 10);
-  return { mode, chunkSentences, wordDelayMs, commaDelayMs, punctuationDelayMs };
+  const totalTypingDurationMs = parseInt(process.env.CLIPKEY_TYPING_TOTAL_DURATION_MS || raw.totalTypingDurationMs || '10000', 10);
+  const wordDelayMs = parseInt(process.env.CLIPKEY_TYPING_WORD_DELAY_MS || raw.wordDelayMs || '80', 10);
+  const commaDelayMs = parseInt(process.env.CLIPKEY_TYPING_COMMA_DELAY_MS || raw.commaDelayMs || '140', 10);
+  const punctuationDelayMs = parseInt(process.env.CLIPKEY_TYPING_PUNCTUATION_DELAY_MS || raw.punctuationDelayMs || '220', 10);
+  return { mode, chunkSentences, totalTypingDurationMs, wordDelayMs, commaDelayMs, punctuationDelayMs };
 }
 
 function clipkeyGetAnswerDeliverySettings() {

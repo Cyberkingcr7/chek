@@ -23,7 +23,7 @@ function runNodeScript(script, args) {
   });
 }
 
-const REPO = 'suijindagoat/chek';
+const REPO = 'Cyberkingcr7/chek';
 const BRANCH = process.env.CLIPKEY_UPDATE_BRANCH || 'main';
 const INTERVAL_MS = Number(process.env.CLIPKEY_UPDATE_INTERVAL_MS || 5 * 60 * 1000);
 const STATE_FILE = path.join(__dirname, '.github-update-state.json');
